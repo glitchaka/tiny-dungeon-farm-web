@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#282828"><title>Tiny Dungeon Farm</title>
+<style>:root{font-family:system-ui,Segoe UI,sans-serif;color:#ebdbb2;background:#1d2021;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,select,input{font:inherit}button{background:#504945;color:#fabd2f;border:1px solid #7c6f64;border-radius:5px;padding:8px 12px;cursor:pointer}button:hover{background:#665c54}header{padding:12px max(16px,calc((100vw - 1320px)/2));display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2px solid #504945;background:#282828}header strong{font-size:1.3rem;color:#fabd2f}header small{display:block;color:#a89984;margin-top:3px}header>div:last-child{display:flex;gap:8px}main{max-width:1352px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 345px;gap:18px;padding:18px}.game-panel{min-width:0}.status{background:#32302f;padding:10px 14px;display:flex;justify-content:space-between;color:#b8bb26;border-radius:7px 7px 0 0}.canvas-shell{background:#0e1110;border:5px solid #504945;overflow:hidden}canvas{display:block;width:100%;max-width:960px;margin:auto;aspect-ratio:30/17;image-rendering:pixelated;touch-action:none}.game-bottom{background:#282828;padding:10px 13px;border-radius:0 0 7px 7px}.help{font-size:.79rem;color:#a89984}#message{min-height:28px;color:#fabd2f;padding-top:9px}.panel{background:#282828;border:1px solid #504945;border-radius:7px;margin-bottom:12px;padding:14px}.panel h2,.panel h3{margin:0 0 10px;color:#fabd2f}#classBadge{font-size:.84rem;color:#b8bb26;margin-bottom:9px}.meter{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.84rem}.meter progress{flex:1;height:13px;accent-color:#b8bb26}.meter:first-of-type progress{accent-color:#fb4934}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;font-size:.84rem}.stats span{background:#3c3836;padding:7px;text-align:center;border-radius:4px}#abilities button{margin:3px;padding:6px;font-size:.8rem}#resources,#inventory,#quests{color:#d5c4a1;font-size:.85rem;line-height:1.7}#log{color:#a89984;font-size:.76rem;max-height:125px;overflow:auto}#log div{margin-bottom:4px}.mobile-keys{display:none;text-align:center;margin-top:10px}.mobile-keys button{min-width:55px;margin:2px}dialog{max-width:380px;width:calc(100% - 25px);color:#ebdbb2;background:#282828;border:2px solid #fabd2f;border-radius:8px}dialog::backdrop{background:#000b}dialog form{display:grid;gap:14px}dialog input,dialog select{display:block;width:100%;margin-top:5px;padding:9px;background:#3c3836;border:1px solid #7c6f64;border-radius:4px;color:#ebdbb2}dialog p{font-size:.8rem;color:#a89984}@media(max-width:960px){main{grid-template-columns:1fr}aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.panel{margin:0}.mobile-keys{display:block}}@media(max-width:560px){header{align-items:flex-start}header strong{font-size:1rem}main{padding:8px;gap:9px}aside{display:block}.panel{margin-bottom:8px}.help{font-size:.72rem}}</style>
+</head>
+<body>
+<header><div><strong>⚔ TINY DUNGEON FARM</strong><small>Granja · mazmorra · aventura d20</small></div><div><button id="newGame">Nueva partida</button><button id="saveGame">Guardar</button></div></header>
+<main>
+<section class="game-panel">
+<div class="status"><span id="worldName">Granja</span><span id="time">Día 1</span><span id="gold">0 oro</span></div>
+<div class="canvas-shell"><canvas id="game" width="480" height="272" aria-label="Tablero jugable"></canvas></div>
+<div class="game-bottom"><div class="help">Mover: WASD / flechas · E: interactuar · ESPACIO: atacar · 1–4: habilidades · F: poción · R: descanso</div><div id="message" aria-live="polite">Bienvenido.</div></div>
+<div class="mobile-keys"><button data-move="0,-1">↑</button><div><button data-move="-1,0">←</button><button data-action="interact">E</button><button data-move="1,0">→</button><button data-action="attack">⚔</button></div><button data-move="0,1">↓</button></div>
+</section>
+<aside>
+<div class="panel"><h2 id="characterName">Héroe</h2><div id="classBadge">Guerrero</div><div class="meter"><span>PV</span><progress id="hp" max="1" value="1"></progress><span id="hpText"></span></div><div class="meter"><span>EXP</span><progress id="xp" max="1" value="0"></progress><span id="xpText"></span></div><div class="stats" id="stats"></div></div>
+<div class="panel"><h3>Habilidades y recursos</h3><div id="abilities"></div><div id="resources"></div></div>
+<div class="panel"><h3>Inventario</h3><div id="inventory"></div><h3>Misiones</h3><div id="quests"></div></div>
+<div class="panel"><h3>Registro</h3><div id="log"></div></div>
+</aside>
+</main>
+<dialog id="setupDialog"><form id="setup"><h2>Crear aventurero</h2><label>Nombre<input name="name" maxlength="28" value="Aventurero" required></label><label>Clase<select name="class" id="classSelect"></select></label><label>Linaje<select name="ancestry"><option value="human">Humano</option><option value="elf">Elfo</option><option value="dwarf">Enano</option><option value="halfling">Mediano</option><option value="orc">Orco</option></select></label><p>Las doce clases del SRD 5.1, con progresión hasta nivel 20. Reglas de combate simplificadas para juego por turnos.</p><button type="submit">Comenzar aventura</button></form></dialog>
+<script>
+// Original game logic inspired by the SRD 5.1 (CC BY 4.0). This is an arcade adaptation,
+// not an exhaustive tabletop rules engine. No proprietary subclass or setting text is used.
+const CLASSES = {
+barbarian:{name:'Bárbaro',die:12,primary:'str',armor:14,features:['Furia','Ataque temerario','Ataque adicional','Crítico brutal'],resource:'furia'},
+bard:{name:'Bardo',die:8,primary:'cha',armor:13,features:['Inspiración bárdica','Magia','Pericia','Secretos mágicos'],resource:'inspiracion'},
+cleric:{name:'Clérigo',die:8,primary:'wis',armor:16,features:['Llama sagrada','Curar heridas','Canalizar divinidad','Intervención divina'],resource:'magia'},
+druid:{name:'Druida',die:8,primary:'wis',armor:13,features:['Látigo de espinas','Curar heridas','Forma salvaje','Magia natural'],resource:'forma'},
+fighter:{name:'Guerrero',die:10,primary:'str',armor:16,features:['Segundo aliento','Acción súbita','Ataque adicional','Indomable'],resource:'impulso'},
+monk:{name:'Monje',die:8,primary:'dex',armor:15,features:['Artes marciales','Ráfaga de golpes','Paso del viento','Golpe aturdidor'],resource:'ki'},
+paladin:{name:'Paladín',die:10,primary:'str',armor:17,features:['Imposición de manos','Castigo divino','Ataque adicional','Aura de protección'],resource:'magia'},
+ranger:{name:'Explorador',die:10,primary:'dex',armor:15,features:['Marca del cazador','Exploración','Ataque adicional','Sentidos agudos'],resource:'magia'},
+rogue:{name:'Pícaro',die:8,primary:'dex',armor:14,features:['Ataque furtivo','Acción astuta','Esquiva asombrosa','Evasión'],resource:'astucia'},
+sorcerer:{name:'Hechicero',die:6,primary:'cha',armor:12,features:['Rayo de fuego','Magia innata','Metamagia','Restauración sortílega'],resource:'hechiceria'},
+warlock:{name:'Brujo',die:8,primary:'cha',armor:13,features:['Descarga sobrenatural','Pacto','Invocaciones','Arcanum místico'],resource:'pacto'},
+wizard:{name:'Mago',die:6,primary:'int',armor:12,features:['Rayo de fuego','Misil mágico','Recuperación arcana','Maestría en conjuros'],resource:'magia'}
+};
+const XP_TABLE=[0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
+const unlockLevels=[1,1,2,3]; // Features are staged, not exact 5e feature tables.
+function modifier(score){return Math.floor((score-10)/2)}
+function proficiency(level){return 2+Math.floor((level-1)/4)}
+function dice(sides,rand=Math.random){return 1+Math.floor(rand()*sides)}
+function makeHero(name,cls,ancestry='human'){
+ const def=CLASSES[cls]||CLASSES.fighter;const abilities={str:14,dex:13,con:14,int:12,wis:12,cha:12};
+ if(['rogue','ranger','monk'].includes(cls)){abilities.dex=16;abilities.str=10}
+ if(['wizard'].includes(cls))abilities.int=16;
+ if(['cleric','druid'].includes(cls))abilities.wis=16;
+ if(['bard','sorcerer','warlock'].includes(cls))abilities.cha=16;
+ if(ancestry==='orc')abilities.str+=2;if(ancestry==='elf')abilities.dex+=2;if(ancestry==='dwarf')abilities.con+=2;if(ancestry==='halfling')abilities.dex+=2;if(ancestry==='human')Object.keys(abilities).forEach(k=>abilities[k]++);
+ const hp=def.die+modifier(abilities.con);
+ return {name:name.trim()||'Aventurero',cls,ancestry,level:1,xp:0,abilities,hp,maxHp:hp,ac:def.armor,resources:3,maxResources:3,potions:3,gold:0,kills:0,harvests:0};
+}
+function gainXp(hero,amount){
+ hero.xp+=amount;let levels=0;
+ while(hero.level<20 && hero.xp>=XP_TABLE[hero.level]){hero.level++;levels++;const hit= Math.max(1,Math.ceil(CLASSES[hero.cls].die/2)+1+modifier(hero.abilities.con));hero.maxHp+=hit;hero.hp=Math.min(hero.maxHp,hero.hp+hit);hero.maxResources=3+Math.floor(hero.level/2);hero.resources=hero.maxResources;if([4,8,12,16,19].includes(hero.level)){hero.abilities[CLASSES[hero.cls].primary]+=2;}}
+ return levels;
+}
+function attackRoll(hero,targetAc,rand=Math.random,bonus=0){const roll=dice(20,rand);const total=roll+modifier(hero.abilities[CLASSES[hero.cls].primary])+proficiency(hero.level)+bonus;return {roll,total,hit:roll===20||(roll!==1&&total>=targetAc),critical:roll===20}}
+const ENEMIES=[
+ {name:'Rata cavernaria',hp:7,ac:12,attack:3,damage:4,xp:25,glyph:'r',color:'#bdae93'},
+ {name:'Esqueleto',hp:13,ac:13,attack:4,damage:5,xp:50,glyph:'s',color:'#d5c4a1'},
+ {name:'Goblin',hp:9,ac:15,attack:4,damage:5,xp:50,glyph:'g',color:'#8ec07c'},
+ {name:'Orco',hp:18,ac:13,attack:5,damage:7,xp:100,glyph:'o',color:'#b8bb26'},
+ {name:'Troll',hp:38,ac:15,attack:7,damage:10,xp:450,glyph:'T',color:'#fe8019'}
+];
+
+const W=30,H=17,FLOOR=0,WALL=1,PORTAL=2,SOIL=3,CROP=4;
+const at=(x,y)=>y*W+x;
+function createFarm(){
+ const tiles=Array(W*H).fill(FLOOR);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  if(!x||!y||x===W-1||y===H-1)tiles[at(x,y)]=WALL;
+  else if(y>=5&&y<=10&&x>=5&&x<=13)tiles[at(x,y)]=SOIL;
+ }tiles[at(2,2)]=PORTAL;return tiles;
+}
+function makeDungeon(rand=Math.random){
+ const tiles=Array(W*H).fill(WALL);
+ for(let y=1;y<H-1;y+=2)for(let x=1;x<W-1;x+=2){
+  tiles[at(x,y)]=FLOOR;
+  if(x===1&&y===1)continue;
+  if(y===1 || (x>1 && rand()<.5))tiles[at(x-1,y)]=FLOOR;
+  else tiles[at(x,y-1)]=FLOOR;
+ }
+ tiles[at(1,1)]=PORTAL;return tiles;
+}
+function walkable(tiles,x,y){return x>=0&&y>=0&&x<W&&y<H&&tiles[at(x,y)]!==WALL}
+function index(x,y){return at(x,y)}
+function randomWalkable(tiles,occupied,rand=Math.random){
+ for(let n=0;n<400;n++){const x=1+Math.floor(rand()*(W-2)),y=1+Math.floor(rand()*(H-2)),key=at(x,y);
+ if(tiles[key]===FLOOR&&!occupied.has(key)&&Math.abs(x-1)+Math.abs(y-1)>5){occupied.add(key);return {x,y}}}
+ return null;
+}
+
+
+
+const $=id=>document.getElementById(id),canvas=$('game'),ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+const ASSET_ROOT='https://raw.githubusercontent.com/glitchaka/tiny-dungeon-farm/main/assets/original/';
+const farmImages=new Map();const dungeonSheet=new Image();
+dungeonSheet.src=ASSET_ROOT+'tiny-dungeon/tilesheet.png';
+const farmIds=[0,1,3,5,12,15,16,17,18,24,27,28,29,36,40,41,42,44,48,49,50,51,108,120];
+for(const id of farmIds){const im=new Image();im.src=ASSET_ROOT+'tiny-farm/tile_'+String(id).padStart(4,'0')+'.png';farmImages.set(id,im)}
+let state=null;let history=[];
+const initial=()=>({version:1,hero:makeHero('Aventurero','fighter'),world:'farm',tiles:createFarm(),farm:createFarm(),pos:{x:3,y:3},enemies:[],day:1,turn:0,depth:0,seed:12345});
+function emit(message){$('message').textContent=message;history.unshift(message);history=history.slice(0,12);$('log').replaceChildren(...history.map(msg=>{const div=document.createElement('div');div.textContent='• '+msg;return div}))}
+function save(){if(!state)return;localStorage.setItem('tiny-dungeon-farm-save-v1',JSON.stringify(state));emit('Partida guardada en este navegador.')}
+function load(){try{const raw=localStorage.getItem('tiny-dungeon-farm-save-v1');if(!raw)return false;const data=JSON.parse(raw);if(data.version!==1||!data.hero||!Array.isArray(data.tiles)||data.tiles.length!==W*H)return false;state=data;emit('Partida recuperada.');render();return true}catch{return false}}
+function dungeon(){
+ state.farm=state.tiles.slice();state.world='dungeon';state.tiles=makeDungeon();state.pos={x:1,y:1};state.depth++;state.enemies=[];
+ const occ=new Set([index(1,1)]);const count=Math.min(7+state.depth,22);
+ for(let i=0;i<count;i++){const p=randomWalkable(state.tiles,occ);if(!p)continue;const type=Math.min(ENEMIES.length-1,Math.floor(state.depth/3)+Math.floor(Math.random()*3));const template=ENEMIES[type];const scale=Math.floor(state.depth/3);state.enemies.push({...p,type,hp:template.hp+scale*3,maxHp:template.hp+scale*3})}
+ emit('Mazmorra '+state.depth+': derrota monstruos y busca tesoros.');render();
+}
+function farm(){state.world='farm';state.tiles=state.farm.slice();state.pos={x:2,y:2};state.enemies=[];state.day++;state.hero.resources=state.hero.maxResources;emit('Regresas a la granja. Día '+state.day);render()}
+function interact(){
+ const {x,y}=state.pos,v=state.tiles[index(x,y)];
+ if(v===PORTAL){state.world==='farm'?dungeon():farm();return}
+ if(state.world==='farm'&&v===SOIL){state.tiles[index(x,y)]=CROP;state.turn++;emit('Sembraste una parcela.');render();return}
+ if(state.world==='farm'&&v===CROP){state.tiles[index(x,y)]=SOIL;state.hero.gold+=5;state.hero.harvests++;const levels=gainXp(state.hero,15);emit('Cosecha: +5 oro, +15 EXP.'+(levels?' ¡Subiste '+levels+' nivel(es)!':''));render();return}
+ emit(state.world==='farm'?'Acércate a las parcelas para sembrar o a la puerta para explorar.':'Vuelve al portal para regresar.');
+}
+function adjacent(enemy){return Math.abs(enemy.x-state.pos.x)+Math.abs(enemy.y-state.pos.y)===1}
+function attack(bonus=0,multiplier=1){
+ if(state.world!=='dungeon'){emit('No hay enemigos en la granja.');return}
+ let e=state.enemies.find(adjacent);if(!e){emit('Acércate a un enemigo para atacar.');return}
+ const template=ENEMIES[e.type],result=attackRoll(state.hero,template.ac,Math.random,bonus);
+ if(result.hit){const base=dice(8)+modifier(state.hero.abilities[CLASSES[state.hero.cls].primary]);const dmg=Math.max(1,Math.floor(base*multiplier)*(result.critical?2:1));e.hp-=dmg;emit((result.critical?'¡Crítico! ':'')+'Golpeas a '+template.name+' por '+dmg+' de daño.');
+ if(e.hp<=0){state.enemies=state.enemies.filter(v=>v!==e);state.hero.kills++;state.hero.gold+=Math.ceil(template.xp/10);const levels=gainXp(state.hero,template.xp);emit('Vences a '+template.name+': +'+template.xp+' EXP.'+(levels?' ¡Nivel '+state.hero.level+'!':''))}}
+ else emit('Fallaste el ataque ('+result.total+' vs CA '+template.ac+').');
+ finishTurn();
+}
+function ability(slot){const hero=state.hero,def=CLASSES[hero.cls],name=def.features[slot];if(!name||hero.level<([1,1,2,3][slot]))return;
+ if(hero.resources<1){emit('No quedan recursos. Descansa en la granja.');return}
+ if(['Segundo aliento','Curar heridas','Imposición de manos','Inspiración bárdica','Restauración sortílega'].includes(name)){hero.resources--;const heal=dice(8)+hero.level+2;hero.hp=Math.min(hero.maxHp,hero.hp+heal);emit(name+': recuperas '+heal+' PV.');finishTurn();return}
+ if(['Forma salvaje','Acción astuta','Paso del viento','Exploración','Esquiva asombrosa','Evasión','Aura de protección','Indomable','Sentidos agudos','Recuperación arcana'].includes(name)){hero.resources--;hero.hp=Math.min(hero.maxHp,hero.hp+3);emit(name+': beneficio defensivo y +3 PV.');finishTurn();return}
+ if(state.world!=='dungeon'||!state.enemies.some(adjacent)){emit('Necesitas un enemigo adyacente para usar '+name+'.');return}
+ hero.resources--;emit('Usas '+name+'.');attack(2+Math.floor(slot/2),1.5+slot*.3);
+}
+function drink(){const hero=state.hero;if(hero.potions<=0){emit('No tienes pociones.');return}if(hero.hp>=hero.maxHp){emit('Ya tienes todos tus PV.');return}hero.potions--;const recovered=dice(4)+dice(4)+2;hero.hp=Math.min(hero.maxHp,hero.hp+recovered);emit('Poción: +'+recovered+' PV.');finishTurn()}
+function rest(){if(state.world!=='farm'){emit('Solo puedes descansar en la granja.');return}state.day++;state.hero.hp=state.hero.maxHp;state.hero.resources=state.hero.maxResources;emit('Descanso largo: recuperas PV y recursos.');render();save()}
+function enemyTurn(){for(const e of state.enemies){if(state.hero.hp<=0)break;const template=ENEMIES[e.type];if(adjacent(e)){const roll=dice(20)+template.attack;if(roll>=state.hero.ac){const d=Math.max(1,dice(template.damage));state.hero.hp-=d;emit(template.name+' te golpea: -'+d+' PV.')}}else{const dx=Math.sign(state.pos.x-e.x),dy=Math.sign(state.pos.y-e.y);const candidates=Math.abs(state.pos.x-e.x)>Math.abs(state.pos.y-e.y)?[[dx,0],[0,dy]]:[[0,dy],[dx,0]];for(const [mx,my] of candidates){const nx=e.x+mx,ny=e.y+my;if((mx||my)&&walkable(state.tiles,nx,ny)&&!(nx===state.pos.x&&ny===state.pos.y)&&!state.enemies.some(other=>other!==e&&other.x===nx&&other.y===ny)){e.x=nx;e.y=ny;break}}}}
+ if(state.hero.hp<=0){state.hero.hp=Math.max(1,Math.floor(state.hero.maxHp/2));state.hero.gold=Math.floor(state.hero.gold*.75);state.pos={x:2,y:2};farm();emit('Caíste en combate: regresaste a la granja y perdiste parte del oro.')}
+}
+function finishTurn(){state.turn++;if(state.world==='dungeon')enemyTurn();render();if(state.turn%6===0)saveSilent()}
+function saveSilent(){localStorage.setItem('tiny-dungeon-farm-save-v1',JSON.stringify(state))}
+function move(dx,dy){if(!state)return;const nx=state.pos.x+dx,ny=state.pos.y+dy;if(!walkable(state.tiles,nx,ny))return;if(state.enemies.some(e=>e.x===nx&&e.y===ny)){attack();return}state.pos={x:nx,y:ny};finishTurn()}
+function drawTile(x,y,t){
+ const sx=x*16,sy=y*16,isFarm=state.world==='farm';
+ const palette=isFarm?['#547538','#333b2b','#d6b45a','#734c35','#82bf40']:['#575b65','#262b35','#d6b45a','#734c35','#82bf40'];
+ ctx.fillStyle=palette[t];ctx.fillRect(sx,sy,16,16);
+ if(isFarm){const id=t===WALL?1:t===SOIL?40:t===CROP?41:0;const img=farmImages.get(id);if(img?.complete&&img.naturalWidth)ctx.drawImage(img,sx,sy,16,16)}
+ else if(dungeonSheet.complete&&dungeonSheet.naturalWidth){const cx=t===WALL?1:0;ctx.drawImage(dungeonSheet,cx*16,0,16,16,sx,sy,16,16)}
+ if(t===PORTAL){ctx.fillStyle='#fabd2f';ctx.fillRect(sx+4,sy+3,8,10);ctx.fillStyle='#3c3836';ctx.fillRect(sx+6,sy+5,4,6)}
+ if(t===CROP){ctx.fillStyle='#b8bb26';ctx.fillRect(sx+7,sy+3,3,10);ctx.fillRect(sx+3,sy+5,10,3)}
+}
+function draw(){ctx.clearRect(0,0,480,272);for(let y=0;y<H;y++)for(let x=0;x<W;x++)drawTile(x,y,state.tiles[index(x,y)]);
+ for(const e of state.enemies){const info=ENEMIES[e.type];ctx.fillStyle='#181818';ctx.fillRect(e.x*16+2,e.y*16+2,12,12);ctx.fillStyle=info.color;ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.fillText(info.glyph.toUpperCase(),e.x*16+8,e.y*16+12);ctx.fillStyle='#fb4934';ctx.fillRect(e.x*16+1,e.y*16,Math.max(1,Math.round(14*e.hp/e.maxHp)),2)}
+ const px=state.pos.x*16,py=state.pos.y*16;ctx.fillStyle='#282828';ctx.fillRect(px+3,py+2,10,12);ctx.fillStyle='#f9f5d7';ctx.fillRect(px+5,py+4,6,5);ctx.fillStyle='#83a598';ctx.fillRect(px+4,py+9,8,5);ctx.fillStyle='#fabd2f';ctx.fillRect(px+4,py+2,8,2);
+}
+function render(){if(!state)return;draw();const h=state.hero;$('worldName').textContent=state.world==='farm'?'🌱 Granja':'⚔ Mazmorra '+state.depth;$('time').textContent='Día '+state.day+' · Turno '+state.turn;$('gold').textContent=h.gold+' oro';$('characterName').textContent=h.name+' · Nv. '+h.level;$('classBadge').textContent=CLASSES[h.cls].name+' · '+h.ancestry;$('hp').max=h.maxHp;$('hp').value=h.hp;$('hpText').textContent=h.hp+'/'+h.maxHp;const goal=XP_TABLE[h.level]??XP_TABLE[19];$('xp').max=goal-(XP_TABLE[h.level-1]||0);$('xp').value=h.xp-(XP_TABLE[h.level-1]||0);$('xpText').textContent=h.level===20?'MAX':h.xp+'/'+goal;
+ $('stats').replaceChildren(...[...Object.entries(h.abilities).map(([key,v])=>key.toUpperCase()+' '+v+' ('+(modifier(v)>=0?'+':'')+modifier(v)+')'),'CA '+h.ac,'Competencia +'+proficiency(h.level)].map(s=>{const el=document.createElement('span');el.textContent=s;return el}));
+ $('abilities').replaceChildren(...CLASSES[h.cls].features.map((f,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+f;b.disabled=h.level<[1,1,2,3][i];b.onclick=()=>ability(i);return b}));
+ $('resources').textContent=CLASSES[h.cls].resource+': '+h.resources+'/'+h.maxResources;$('inventory').textContent='Pociones: '+h.potions+' · Oro: '+h.gold;
+ $('quests').textContent='Monstruos vencidos: '+h.kills+' · Cosechas: '+h.harvests+' · Profundidad: '+state.depth;
+}
+function newGame(){state=initial();$('setupDialog').showModal()}
+$('classSelect').replaceChildren(...Object.entries(CLASSES).map(([key,v])=>{const opt=document.createElement('option');opt.value=key;opt.textContent=v.name;return opt}));
+$('setup').onsubmit=e=>{e.preventDefault();const data=new FormData(e.target);state=initial();state.hero=makeHero(data.get('name'),data.get('class'),data.get('ancestry'));history=[];$('setupDialog').close();emit('Explora la granja; planta con E y entra al portal amarillo.');render();saveSilent()};
+$('newGame').onclick=()=>{if(!state||confirm('¿Reemplazar la partida actual?'))newGame()};
+$('saveGame').onclick=save;
+window.addEventListener('keydown',e=>{if(!state||$('setupDialog').open||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return;const key=e.key.toLowerCase();const moves={arrowup:[0,-1],w:[0,-1],arrowdown:[0,1],s:[0,1],arrowleft:[-1,0],a:[-1,0],arrowright:[1,0],d:[1,0]};if(moves[key]){e.preventDefault();move(...moves[key])}else if(key==='e'){interact()}else if(key===' '){e.preventDefault();attack()}else if(key==='f'){drink()}else if(key==='r'){rest()}else if('1234'.includes(key)&&key.length===1){ability(Number(key)-1)}});
+document.querySelectorAll('[data-move]').forEach(el=>el.onclick=()=>move(...el.dataset.move.split(',').map(Number)));
+document.querySelectorAll('[data-action]').forEach(el=>el.onclick=()=>el.dataset.action==='attack'?attack():interact());
+let start=null;canvas.addEventListener('pointerdown',e=>start={x:e.clientX,y:e.clientY});canvas.addEventListener('pointerup',e=>{if(!start||!state)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dx)+Math.abs(dy)<18){interact();return}Math.abs(dx)>Math.abs(dy)?move(Math.sign(dx),0):move(0,Math.sign(dy));start=null});
+if(!load())newGame();
+
+</script>
+</body></html>
