@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#282828"><title>Tiny Dungeon Farm</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><div><strong>⚔ TINY DUNGEON FARM</strong><small>Granja · mazmorra · aventura d20</small></div><div><button id="newGame">Nueva partida</button><button id="saveGame">Guardar</button></div></header>
+<main>
+<section class="game-panel">
+<div class="status"><span id="worldName">Granja</span><span id="time">Día 1</span><span id="gold">0 oro</span></div>
+<div class="canvas-shell"><canvas id="game" width="480" height="272" aria-label="Tablero jugable"></canvas></div>
+<div class="game-bottom"><div class="help">Mover: WASD / flechas · E: interactuar · ESPACIO: atacar · 1–4: habilidades · F: poción · R: descanso</div><div id="message" aria-live="polite">Bienvenido.</div></div>
+<div class="mobile-keys"><button data-move="0,-1">↑</button><div><button data-move="-1,0">←</button><button data-action="interact">E</button><button data-move="1,0">→</button><button data-action="attack">⚔</button></div><button data-move="0,1">↓</button></div>
+</section>
+<aside>
+<div class="panel"><h2 id="characterName">Héroe</h2><div id="classBadge">Guerrero</div><div class="meter"><span>PV</span><progress id="hp" max="1" value="1"></progress><span id="hpText"></span></div><div class="meter"><span>EXP</span><progress id="xp" max="1" value="0"></progress><span id="xpText"></span></div><div class="stats" id="stats"></div></div>
+<div class="panel"><h3>Habilidades y recursos</h3><div id="abilities"></div><div id="resources"></div></div>
+<div class="panel"><h3>Inventario</h3><div id="inventory"></div><h3>Misiones</h3><div id="quests"></div></div>
+<div class="panel"><h3>Registro</h3><div id="log"></div></div>
+</aside>
+</main>
+<dialog id="setupDialog"><form id="setup"><h2>Crear aventurero</h2><label>Nombre<input name="name" maxlength="28" value="Aventurero" required></label><label>Clase<select name="class" id="classSelect"></select></label><label>Linaje<select name="ancestry"><option value="human">Humano</option><option value="elf">Elfo</option><option value="dwarf">Enano</option><option value="halfling">Mediano</option><option value="orc">Orco</option></select></label><p>Las doce clases del SRD 5.1, con progresión hasta nivel 20. Reglas de combate simplificadas para juego por turnos.</p><button type="submit">Comenzar aventura</button></form></dialog>
+<script type="module" src="./src/main.js"></script>
+</body></html>
